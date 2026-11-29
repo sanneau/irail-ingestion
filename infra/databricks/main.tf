@@ -31,9 +31,9 @@ data "azurerm_resource_group" "rg" {
   name = "rg-sncb-tf-${var.env}"
 }
 
-data "azurerm_data_factory" "manuel" {
-  name                = "adf-sncb-dev-as26"
-  resource_group_name = "rg-sncb-dev"
+data "azurerm_data_factory" "adf" {
+  name                = "adf-sncb-tf-${var.env}-as26"
+  resource_group_name = data.azurerm_resource_group.rg.name
 }
 
 resource "azurerm_databricks_workspace" "dbw" {
@@ -48,7 +48,7 @@ resource "azurerm_databricks_workspace" "dbw" {
 resource "azurerm_role_assignment" "adf_dbw" {
   scope                = azurerm_databricks_workspace.dbw.id
   role_definition_name = "Contributor"
-  principal_id         = data.azurerm_data_factory.manuel.identity[0].principal_id
+  principal_id         = data.azurerm_data_factory.adf.identity[0].principal_id
 }
 
 output "workspace_url" {
