@@ -52,6 +52,7 @@ resource "azurerm_container_app_job" "ingest" {
   location                     = azurerm_resource_group.rg.location
   resource_group_name          = azurerm_resource_group.rg.name
   container_app_environment_id = azurerm_container_app_environment.env.id
+  workload_profile_name        = "Consumption"
   tags                         = local.tags
 
   replica_timeout_in_seconds = 300
