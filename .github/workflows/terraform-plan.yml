@@ -29,7 +29,7 @@ jobs:
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}             # QUI se connecte : l'application gh-terraform-sncb
       ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}             # DANS QUELLE organisation : ton annuaire Entra ID
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }} # SUR QUEL abonnement
-      # vars.NOM = l'onglet « Variables » de GitHub (pas secret) ; secrets.NOM serait l'onglet « Secrets »
+      TF_VAR_me_email: ${{ secrets.ALERT_EMAIL}} ## RECUPERE UNE VARIABLE DE GITHUB SECRET
     steps:
       - uses: actions/checkout@v4            # copie le dépôt sur la VM (elle démarre vide)
       - uses: hashicorp/setup-terraform@v3   # installe Terraform
