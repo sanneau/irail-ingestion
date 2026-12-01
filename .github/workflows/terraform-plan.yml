@@ -32,7 +32,7 @@ jobs:
       TF_VAR_me_email: ${{ secrets.ALERT_EMAIL}} ## RECUPERE UNE VARIABLE DE GITHUB SECRET
     steps:
       - uses: actions/checkout@v7            # copie le dépôt sur la VM (elle démarre vide)
-      - uses: hashicorp/setup-terraform@v3   # installe Terraform
+      - uses: hashicorp/setup-terraform@v4   # installe Terraform
 
       # AVEC le backend cette fois : le plan doit LIRE le state (dans stacctfsa26) pour comparer code / state / Azure.
       # -input=false : ne jamais poser de question (il n'y a personne pour répondre dans une CI) → erreur au lieu de bloquer.
