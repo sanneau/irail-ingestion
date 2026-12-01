@@ -31,7 +31,7 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }} # SUR QUEL abonnement
       TF_VAR_me_email: ${{ secrets.ALERT_EMAIL}} ## RECUPERE UNE VARIABLE DE GITHUB SECRET
     steps:
-      - uses: actions/checkout@v4            # copie le dépôt sur la VM (elle démarre vide)
+      - uses: actions/checkout@v7            # copie le dépôt sur la VM (elle démarre vide)
       - uses: hashicorp/setup-terraform@v3   # installe Terraform
 
       # AVEC le backend cette fois : le plan doit LIRE le state (dans stacctfsa26) pour comparer code / state / Azure.
