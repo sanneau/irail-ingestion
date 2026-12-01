@@ -41,3 +41,7 @@ jobs:
       # Le plan : compare le code, le state et la réalité dans Azure, et liste ce qui changerait. Ne modifie RIEN.
       # -var-file=dev.tfvars : les valeurs de dev (env = "dev").
       - run: terraform plan -var-file=dev.tfvars -input=false
+
+concurrency :
+  group: terraform-plan
+  cancel-in-progress: false
