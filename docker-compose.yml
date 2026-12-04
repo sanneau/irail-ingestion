@@ -31,9 +31,9 @@ services:
     build:                  # le dossier où se trouve le Dockerfile (comme le « . » de docker build)
       context: .
       target: ingest
-    env_file: .env              # le fichier qui contient tes variables
+    env_file: .env              # le fichier qui contient les variables
     volumes:
-      - "./data:/app/data"        # à gauche : le dossier data de TON PC ; à droite : /app/data dans le conteneur
+      - "./data:/app/data"        # à gauche : le dossier data de l'hôte ; à droite : /app/data dans le conteneur
   transform:
     build:
       context: .

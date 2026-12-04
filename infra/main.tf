@@ -40,7 +40,7 @@ module "lake" {
   resource_group_name = azurerm_resource_group.rg.name
   location            = azurerm_resource_group.rg.location
   tags                = local.tags
-  writer_principal_id = var.me_object_id # toi, écrit noir sur blanc (et non « celui qui lance Terraform »)
+  writer_principal_id = var.me_object_id # le propriétaire, explicitement (et non « celui qui lance Terraform »)
 }
 
 moved {
@@ -91,11 +91,11 @@ resource "azurerm_key_vault" "kv" {
   tags                       = local.tags
 }
 
-### Toi, tu écris les secrets (lecture et écriture)
+### Le propriétaire écrit les secrets (lecture et écriture)
 resource "azurerm_role_assignment" "kv_me" {
   scope                = azurerm_key_vault.kv.id
   role_definition_name = "Key Vault Secrets Officer"
-  principal_id         = var.me_object_id # toi, quel que soit celui qui lance Terraform (PC ou CI)
+  principal_id         = var.me_object_id # le propriétaire, quel que soit celui qui lance Terraform (PC ou CI)
 }
 
 ### ADF lit les secrets (lecture seule)

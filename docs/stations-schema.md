@@ -54,7 +54,7 @@ Obtenues avec `jq` sur les fichiers bronze, soit 715 gare :
     -> Il n'y as pas de coordonées a 0 et de noms vides
 4.  L'unicité de la clé : l'id est-il unique ?
     Chaque station et Unique et la clé naturelle est l'id
-5.  La couverture : tes 5 gares de départ (dans ton .env) sont-elles présentes ?
+5.  La couverture : les 5 gares de départ (définies dans le .env) sont-elles présentes ?
     Les 5 gares de mon .env sont présentes (recherche par `id`). ⚠️ Une recherche par **nom** est trompeuse : `name` dépend de la langue.
 6.  Les gares étrangères : les coordonnées vont jusqu'au sud de la France (latitude 42.7) et à Vienne (longitude 16.4) → iRail liste aussi les gares desservies par des trains internationaux. Une règle de validation « latitude belge » rejetterait des gares réelles.
 

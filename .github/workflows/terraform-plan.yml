@@ -24,10 +24,10 @@ jobs:
         working-directory: infra       # toutes les commandes `run:` dans infra/ (infra/databricks est détruit : pas de plan)
     env:
       # Variables lues par Terraform (le provider azurerm ET le backend) pour se connecter à Azure
-      ARM_USE_OIDC: true                           # « connecte-toi avec le jeton OIDC », pas avec un mot de passe
+      ARM_USE_OIDC: true                           # connexion avec le jeton OIDC, pas avec un mot de passe
       ARM_RESOURCE_PROVIDER_REGISTRATIONS: none    # ne pas enregistrer de services sur l'abonnement (un Lecteur n'en a pas le droit)
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}             # QUI se connecte : l'application gh-terraform-sncb
-      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}             # DANS QUELLE organisation : ton annuaire Entra ID
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}             # DANS QUELLE organisation : l'annuaire Entra ID
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }} # SUR QUEL abonnement
       TF_VAR_me_email: ${{ secrets.ALERT_EMAIL}} ## RECUPERE UNE VARIABLE DE GITHUB SECRET
     steps:
