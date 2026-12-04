@@ -1,5 +1,5 @@
 -- Jointures entre la table de faits silver (departures) et la dimension gares (stations).
--- Lancement : uv run python formation/run_sql.py docs/analysis/stations.sql
+-- Lancement : avec DuckDB, depuis la racine du dépôt (les chemins sont relatifs).
 CREATE OR REPLACE VIEW departures AS SELECT * FROM 'data/silver/departures/*/*.parquet';
 CREATE OR REPLACE VIEW stations AS SELECT * FROM 'data/silver/stations/stations.parquet';
 
