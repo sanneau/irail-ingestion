@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sanneau/irail-ingestion/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sanneau/irail-ingestion/actions/workflows/ci.yml)
 
-Collects live departure boards of Belgian railway stations from the [iRail API](https://docs.irail.be/), keeps every raw response, turns them into a clean table of departures, and loads them into a PostgreSQL warehouse (a Kimball star schema and a Data Vault) to measure SNCB punctuality.
+Collects live departure boards of Belgian railway stations from the [iRail API](https://docs.irail.be/), keeps every raw response, turns them into a clean table of departures, and loads them into a PostgreSQL warehouse (a Kimball star schema and a Data Vault) to measure SNCB punctuality. The collection runs in Azure every 5 minutes (a Container Apps job writing to Data Lake Storage), with the infrastructure in Terraform.
 
 ## Why
 
@@ -43,6 +43,21 @@ iRail API ──irail-ingestion──▶ bronze (raw JSON) ──irail-transform
 | `sql/data_vault_load.sql` | `stg_station`, `stg_departure` | `dv.hub_*`, `dv.link_departure`, `dv.sat_*` |
 | `scripts/load_data_vault.sh` | every silver day | runs `irail-load-facts` then `data_vault_load.sql`, day by day |
 | `scripts/rebuild_warehouse.sh` | everything above | the whole warehouse, then the quality checks |
+
+## Running in Azure
+
+The bronze collection also runs in the cloud, with no secret stored anywhere:
+
+```
+iRail API ──Container Apps job──▶ Data Lake Storage Gen2 (bronze)
+            every 5 min, image pulled from Azure Container Registry
+```
+
+- **Collection**: the `ingest` stage of the [`Dockerfile`](Dockerfile) (non-root user) is pushed to Azure Container Registry and run by a scheduled Container Apps job (`*/5 * * * *`). When `IRAIL_ADLS_ACCOUNT` is set, the raw JSON goes to the lake instead of the local folder.
+- **No secrets**: the job runs under a user-assigned managed identity with two roles only, `AcrPull` on the registry and `Storage Blob Data Contributor` on the lake. The registry's admin user is disabled.
+- **Monitoring**: an Azure Monitor log alert checks the job logs every 15 minutes and sends an email when no snapshot was taken (the collection went silent).
+- **Infrastructure as code**: everything is in Terraform ([`infra/`](infra/)), with a remote state in Azure Storage. GitHub Actions checks the format and validity on every push and computes the `terraform plan` on every pull request, logged in to Azure through OIDC (no stored credentials). The apply is run by hand.
+- **Around it**: a first version of the collection in Data Factory ([`adf/`](adf/): a loop over the stations, one HTTP copy each into the lake), the medallion layers in Delta Lake built in Databricks ([`databricks/`](databricks/)), and the dbt models and Power BI report in [sncb-dbt](https://github.com/sanneau/sncb-dbt).
 
 ## Quick start
 
@@ -98,6 +113,8 @@ Everything that changes between environments comes from environment variables (s
 | `IRAIL_DATA_DIR` | `data/raw` | bronze folder |
 | `IRAIL_SILVER_DIR` | `data/silver` | silver folder |
 | `IRAIL_TIMEOUT_S` | `10` | HTTP timeout per call |
+| `IRAIL_ADLS_ACCOUNT` | not set | if set, bronze is written to this Data Lake Storage account instead of `IRAIL_DATA_DIR` |
+| `AZURE_CLIENT_ID` | not set | in Azure, the managed identity used to reach the lake (set by Terraform) |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | required | database seen from the host: `localhost`, `5432`, `sncb_bruxelles` |
 | `DB_USER`, `DB_PASSWORD` | required | PostgreSQL user (also used by Docker Compose to create it) |
 | `DB_EMAIL`, `DB_ADMIN_PASSWORD` | required | pgAdmin login |
@@ -107,7 +124,7 @@ Secrets stay in `.env`, which is never committed.
 ## Tests and quality
 
 ```bash
-uv run pytest              # 87 tests, a few seconds, no network and no database
+uv run pytest              # 89 tests, a few seconds, no network and no database
 uv run ruff check .
 uv run pre-commit run --all-files
 ```
@@ -147,6 +164,10 @@ scripts/
 ├── rebuild_warehouse.sh rebuilds the whole warehouse from the silver files
 └── load_data_vault.sh   loads the Data Vault for every silver day
 docker-compose.yml       PostgreSQL 18 and pgAdmin, data kept in named volumes
+Dockerfile               multi-stage image, one target per job (ingest, transform), non-root user
+infra/                   Terraform: registry, Container Apps job, managed identity, lake, Data Factory, Key Vault, alert
+adf/                     Data Factory pipelines (Git mode)
+databricks/              Databricks notebooks: medallion in Delta Lake, Auto Loader, partitioning
 tests/                   pytest suite
 docs/                    API notes, silver contract, star schema, Data Vault, analysis queries
 ```
@@ -190,7 +211,11 @@ docs/                    API notes, silver contract, star schema, Data Vault, an
 - [x] Test suite, API mocks, pre-commit, CI
 - [x] Star schema in PostgreSQL (Docker): SCD 2 stations, date and time dimensions, load log, quality checks
 - [x] Data Vault next to the star, with a dimension view rebuilt from it
-- [ ] dbt models (staging → Data Vault → marts) with tests
-- [ ] Databricks / Delta Lake medallion layers
-- [ ] Azure: Data Lake Storage, Data Factory, infrastructure as code with Terraform
-- [ ] Power BI report
+- [x] dbt models (staging → Data Vault → marts) with tests, in [sncb-dbt](https://github.com/sanneau/sncb-dbt)
+- [x] Databricks / Delta Lake medallion layers
+- [x] Azure: Data Lake Storage, Data Factory, infrastructure as code with Terraform
+- [x] Power BI report
+- [x] Docker image and scheduled collection in Azure Container Apps (managed identity, silence alert)
+- [x] Terraform plan on every pull request, logged in through OIDC
+- [ ] Image vulnerability scan (Trivy) in CI
+- [ ] dbt and Databricks reading the Azure lake, Power BI on top
