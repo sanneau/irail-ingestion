@@ -51,6 +51,29 @@ resource "azurerm_role_assignment" "adf_dbw" {
   principal_id         = data.azurerm_data_factory.adf.identity[0].principal_id
 }
 
+resource "azurerm_databricks_access_connector" "unity" {
+  name                = "unity-sncb-tf-${var.env}-as26"
+  resource_group_name = data.azurerm_resource_group.rg.name
+  location            = data.azurerm_resource_group.rg.location
+  identity { type = "SystemAssigned" }
+  tags = local.tags
+}
+
+data "azurerm_storage_account" "lake" {
+  name                = "stsncbtfas${var.env}26"
+  resource_group_name = data.azurerm_resource_group.rg.name
+}
+
+resource "azurerm_role_assignment" "unity_lake" {
+  scope                = data.azurerm_storage_account.lake.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_databricks_access_connector.unity.identity[0].principal_id
+}
+
 output "workspace_url" {
   value = azurerm_databricks_workspace.dbw.workspace_url
+}
+
+output "access_connector_id" {
+  value = azurerm_databricks_access_connector.unity.id
 }
