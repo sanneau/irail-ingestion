@@ -40,6 +40,27 @@ def test_job_writes_bronze_and_silver(stations_env, payload_station):
 
 
 @responses.activate
+def test_job_writes_to_adls_when_account_is_set(
+    stations_env, payload_station, monkeypatch
+):
+    monkeypatch.setenv("IRAIL_ADLS_ACCOUNT", "testaccount")
+    appels = []
+    monkeypatch.setattr(
+        "irail_ingestion.stations_job.write_payload_to_adls",
+        lambda relative_path, payload, account: appels.append((relative_path, account)),
+    )
+    responses.add(responses.GET, STATIONS_URL, json=payload_station, status=200)
+
+    exit_code = main([])
+
+    assert exit_code == 0
+    assert len(appels) == 1
+    assert appels[0][0].startswith("stations/date=")
+    assert appels[0][1] == "testaccount"
+    assert list((stations_env / "raw").glob("**/*.json")) == []
+
+
+@responses.activate
 def test_api_down_returns_1_and_writes_nothing(stations_env, monkeypatch):
     responses.add(responses.GET, STATIONS_URL, status=500)
     # The job calls fetch_stations with its real backoff (several seconds):
