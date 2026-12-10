@@ -5,7 +5,11 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from irail_ingestion.bronze_storage import build_storage_path, write_payload_to_path
+from irail_ingestion.bronze_storage import (
+    build_storage_path,
+    write_payload_to_adls,
+    write_payload_to_path,
+)
 from irail_ingestion.client import build_session, fetch_stations
 from irail_ingestion.config import Settings, load_settings
 from irail_ingestion.exceptions import InvalidSnapshotError, IRailAPIError
@@ -38,6 +42,13 @@ def main(argv: list[str] | None = None) -> int:
     except IRailAPIError:
         logger.exception("Stations retrieval failed")
         return 1
+
+    if user_settings.irail_adls_account:
+        path_azure = build_storage_path(
+            "", "stations", "stations", fetched_at
+        ).as_posix()
+        write_payload_to_adls(path_azure, payload, user_settings.irail_adls_account)
+        return 0
 
     bronze_path = write_payload_to_path(
         build_storage_path(user_settings.data_dir, "stations", "stations", fetched_at),
