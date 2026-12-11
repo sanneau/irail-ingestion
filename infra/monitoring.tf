@@ -14,7 +14,7 @@ data "azurerm_subscription" "current" {}
 resource "azurerm_consumption_budget_subscription" "mensuel" {
   name            = "budget-sncb-${var.env}"
   subscription_id = data.azurerm_subscription.current.id
-  amount          = 10 # en euros
+  amount          = 40
   time_grain      = "Monthly"
 
   time_period {
@@ -38,6 +38,13 @@ resource "azurerm_consumption_budget_subscription" "mensuel" {
   notification {
     threshold      = 50 # en %
     threshold_type = "Actual"
+    operator       = "GreaterThanOrEqualTo"
+    contact_groups = [azurerm_monitor_action_group.ops.id] # l'id de ton groupe d'actions ops
+  }
+
+    notification {
+    threshold      = 100 # en %
+    threshold_type = "Forecasted"
     operator       = "GreaterThanOrEqualTo"
     contact_groups = [azurerm_monitor_action_group.ops.id] # l'id de ton groupe d'actions ops
   }
