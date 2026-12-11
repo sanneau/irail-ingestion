@@ -2,11 +2,7 @@ import logging
 import time
 from datetime import UTC, datetime
 
-from irail_ingestion.bronze_storage import (
-    build_storage_path,
-    write_payload_to_adls,
-    write_payload_to_path,
-)
+from irail_ingestion.bronze_storage import build_storage_path, write_payload_to_adls
 from irail_ingestion.client import build_session, fetch_liveboard
 from irail_ingestion.config import load_settings
 from irail_ingestion.exceptions import IRailAPIError
@@ -23,30 +19,23 @@ def main() -> int:
     count_error = count_succeed = 0
     setup_logging()
     user_settings = load_settings()
+    if not user_settings.irail_adls_account:
+        logger.error("IRAIL_ADLS_ACCOUNT is not set")
+        return 1
     session_request = build_session(user_settings)
     for station in user_settings.station_ids:
         try:
             fetched_at = datetime.now(tz=UTC)
             payload_to_write = fetch_liveboard(session_request, user_settings, station)
+            write_payload_to_adls(
+                build_storage_path("", "liveboard", station, fetched_at).as_posix(),
+                payload_to_write,
+                user_settings.irail_adls_account,
+            )
+            count_succeed += 1
         except IRailAPIError:
             count_error += 1
             logger.exception("station %s did not work", station)
-        else:
-            count_succeed += 1
-            if user_settings.irail_adls_account:
-                write_payload_to_adls(
-                    build_storage_path("", "liveboard", station, fetched_at).as_posix(),
-                    payload_to_write,
-                    user_settings.irail_adls_account,
-                )
-            else:
-                write_payload_to_path(
-                    build_storage_path(
-                        user_settings.data_dir, "liveboard", station, fetched_at
-                    ),
-                    payload_to_write,
-                )
-
         time.sleep(PAUSE_BETWEEN_STATIONS_S)
 
     duration_s = time.monotonic() - start
