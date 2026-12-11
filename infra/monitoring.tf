@@ -9,6 +9,40 @@ resource "azurerm_monitor_action_group" "ops" {
   }
 }
 
+data "azurerm_subscription" "current" {}
+
+resource "azurerm_consumption_budget_subscription" "mensuel" {
+  name            = "budget-sncb-${var.env}"
+  subscription_id = data.azurerm_subscription.current.id
+  amount          = 10 # en euros
+  time_grain      = "Monthly"
+
+  time_period {
+    start_date = "2026-12-01T00:00:00Z"
+  }
+
+  notification {
+    threshold      = 100 # en %
+    threshold_type = "Actual"
+    operator       = "GreaterThanOrEqualTo"
+    contact_groups = [azurerm_monitor_action_group.ops.id] # l'id de ton groupe d'actions ops
+  }
+
+  notification {
+    threshold      = 80 # en %
+    threshold_type = "Actual"
+    operator       = "GreaterThanOrEqualTo"
+    contact_groups = [azurerm_monitor_action_group.ops.id] # l'id de ton groupe d'actions ops
+  }
+
+  notification {
+    threshold      = 50 # en %
+    threshold_type = "Actual"
+    operator       = "GreaterThanOrEqualTo"
+    contact_groups = [azurerm_monitor_action_group.ops.id] # l'id de ton groupe d'actions ops
+  }
+}
+
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "collecte_muette" {
   name                 = "alert-collecte-muette-${var.env}"
   resource_group_name  = azurerm_resource_group.rg.name
