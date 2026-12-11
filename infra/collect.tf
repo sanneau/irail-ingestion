@@ -21,7 +21,7 @@ resource "azurerm_role_assignment" "ingest_acr" {
 }
 
 resource "azurerm_role_assignment" "ingest_lake" {
-  scope                = module.lake.id
+  scope                = "${module.lake.id}/blobServices/default/containers/bronze"
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azurerm_user_assigned_identity.ingest.principal_id ## l'identité du job
 }
