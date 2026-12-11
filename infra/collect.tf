@@ -95,7 +95,7 @@ resource "azurerm_container_app_job" "ingest" {
 
   template {
     container {
-      image  = "${azurerm_container_registry.acr.login_server}/irail-ingest:v4" # login_server de l'ACR + nom:tag
+      image  = "${azurerm_container_registry.acr.login_server}/irail-ingest:v5" # login_server de l'ACR + nom:tag
       name   = "ingest"
       cpu    = 0.25
       memory = "0.5Gi"
@@ -153,7 +153,7 @@ resource "azurerm_container_app_job" "stations" {
 
   template {
     container {
-      image   = "${azurerm_container_registry.acr.login_server}/irail-ingest:v4" # login_server de l'ACR + nom:tag
+      image   = "${azurerm_container_registry.acr.login_server}/irail-ingest:v5" # login_server de l'ACR + nom:tag
       name    = "stations"
       cpu     = 0.25
       memory  = "0.5Gi"
