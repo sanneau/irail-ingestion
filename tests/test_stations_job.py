@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import pandas as pd
 import pytest
 import responses
 from tenacity import wait_none
@@ -21,22 +20,6 @@ def stations_env(tmp_path, monkeypatch) -> Path:
     monkeypatch.setenv("IRAIL_DATA_DIR", str(tmp_path / "raw"))
     monkeypatch.setenv("IRAIL_SILVER_DIR", str(tmp_path / "silver"))
     return tmp_path
-
-
-@responses.activate
-def test_job_writes_bronze_and_silver(stations_env, payload_station):
-    responses.add(responses.GET, STATIONS_URL, json=payload_station, status=200)
-
-    exit_code = main([])
-
-    bronze_files = list((stations_env / "raw" / "stations").glob("date=*/*.json"))
-    silver = pd.read_parquet(stations_env / "silver" / "stations" / "stations.parquet")
-    assert exit_code == 0
-    assert len(bronze_files) == 1
-    assert bronze_files[0].name.startswith("stations_")
-    assert len(silver) == 3
-    assert set(silver["station_id"]) == {s["id"] for s in payload_station["station"]}
-    assert (silver["source_file"] == bronze_files[0].name).all()
 
 
 @responses.activate
@@ -62,16 +45,27 @@ def test_job_writes_to_adls_when_account_is_set(
 
 @responses.activate
 def test_api_down_returns_1_and_writes_nothing(stations_env, monkeypatch):
-    responses.add(responses.GET, STATIONS_URL, status=500)
-    # The job calls fetch_stations with its real backoff (several seconds):
-    # replace it WHERE IT IS USED (in stations_job) by a copy without waiting.
+    monkeypatch.setenv("IRAIL_ADLS_ACCOUNT", "testaccount")
+    appels = []
     monkeypatch.setattr(
         "irail_ingestion.stations_job.fetch_stations",
         fetch_stations.retry_with(wait=wait_none()),
     )
+    monkeypatch.setattr(
+        "irail_ingestion.stations_job.write_payload_to_adls",
+        lambda path, payload, account: appels.append(path),
+    )
 
+    responses.add(responses.GET, STATIONS_URL, status=500)
     exit_code = main([])
 
     assert exit_code == 1
-    assert not (stations_env / "raw" / "stations").exists()
-    assert not (stations_env / "silver").exists()
+    assert len(appels) == 0
+
+
+@responses.activate
+def test_job_returns_1_without_adls_account(stations_env, payload_station):
+    responses.add(responses.GET, STATIONS_URL, json=payload_station, status=200)
+    exit_code = main([])
+    assert exit_code == 1
+    assert len(responses.calls) == 0

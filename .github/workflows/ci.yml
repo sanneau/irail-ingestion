@@ -19,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build --target ingest -t irail-ingest:ci .
+      - run: docker run --rm irail-ingest:ci python -c "import irail_ingestion.ingest_job, irail_ingestion.stations_job"
+      - run: uv run pytest -v
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25   # v0.36.0
         with:
           image-ref: irail-ingest:ci
