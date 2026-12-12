@@ -42,7 +42,7 @@ resource "azurerm_consumption_budget_subscription" "mensuel" {
     contact_groups = [azurerm_monitor_action_group.ops.id]
   }
 
-    notification {
+  notification {
     threshold      = 100
     threshold_type = "Forecasted"
     operator       = "GreaterThanOrEqualTo"
