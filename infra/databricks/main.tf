@@ -31,11 +31,6 @@ data "azurerm_resource_group" "rg" {
   name = "rg-sncb-tf-${var.env}"
 }
 
-data "azurerm_data_factory" "adf" {
-  name                = "adf-sncb-tf-${var.env}-as26"
-  resource_group_name = data.azurerm_resource_group.rg.name
-}
-
 resource "azurerm_databricks_workspace" "dbw" {
   name                        = "dbw-sncb-tf-${var.env}-as26"
   resource_group_name         = data.azurerm_resource_group.rg.name
@@ -43,12 +38,9 @@ resource "azurerm_databricks_workspace" "dbw" {
   sku                         = "premium"
   managed_resource_group_name = "rg-sncb-tf-${var.env}-dbw-managed"
   tags                        = local.tags
-}
-
-resource "azurerm_role_assignment" "adf_dbw" {
-  scope                = azurerm_databricks_workspace.dbw.id
-  role_definition_name = "Contributor"
-  principal_id         = data.azurerm_data_factory.adf.identity[0].principal_id
+  custom_parameters {
+    no_public_ip = false
+  }
 }
 
 resource "azurerm_databricks_access_connector" "unity" {
