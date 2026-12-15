@@ -1,0 +1,64 @@
+bundle:
+  name: sncb-pipeline
+
+variables:
+  alert_email:
+    description: Address that receives the failure email (set BUNDLE_VAR_alert_email in .env, never in this public repo)
+  warehouse_id:
+    description: SQL warehouse that runs dbt
+
+targets:
+  dev:
+    default: true
+    workspace:
+      host: https://adb-7405612479832139.19.azuredatabricks.net
+    variables:
+      warehouse_id: b20da62bfb45d3d1
+
+resources:
+  jobs:
+    sncb_bronze_to_gold:
+      name: sncb-bronze-to-gold-${bundle.target}
+      schedule:
+        quartz_cron_expression: "0 30 4 * * ?"
+        timezone_id: Europe/Brussels
+        pause_status: UNPAUSED
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+      max_concurrent_runs: 1
+      performance_target: STANDARD
+      git_source:
+        git_url: https://github.com/sanneau/sncb-dbt
+        git_provider: gitHub
+        git_branch: main
+      environments:
+        - environment_key: notebook
+          spec:
+            environment_version: "6"
+        - environment_key: dbt
+          spec:
+            environment_version: "6"
+            dependencies:
+              - dbt-databricks>=1.0.0,<2.0.0
+      tasks:
+        - task_key: load_bronze
+          notebook_task:
+            # Absolute path of the copy synced by the bundle: with a git_source on the job,
+            # the CLI does not translate relative paths (files/streaming.py becomes the notebook files/streaming)
+            notebook_path: ${workspace.file_path}/streaming
+            source: WORKSPACE
+          environment_key: notebook
+        - task_key: build_silver_gold
+          depends_on:
+            - task_key: load_bronze
+          dbt_task:
+            project_directory: sncb_dbt
+            commands:
+              - dbt deps
+              - dbt build
+            catalog: sncb
+            schema: silver
+            warehouse_id: ${var.warehouse_id}
+            source: GIT
+          environment_key: dbt
