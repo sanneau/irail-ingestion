@@ -56,28 +56,6 @@ moved {
   to   = module.lake.azurerm_storage_data_lake_gen2_filesystem.layers
 }
 
-resource "azurerm_data_factory" "adf" {
-  name                = "adf-sncb-tf-${var.env}-as26"
-  resource_group_name = azurerm_resource_group.rg.name
-  location            = azurerm_resource_group.rg.location
-  tags                = local.tags
-  identity {
-    type = "SystemAssigned"
-  }
-}
-
-resource "azurerm_role_assignment" "adf_lake" {
-  scope                = module.lake.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_data_factory.adf.identity[0].principal_id
-}
-
-resource "azurerm_data_factory_linked_service_data_lake_storage_gen2" "adf_linked_service_lake" {
-  name                 = "ls_lake"
-  data_factory_id      = azurerm_data_factory.adf.id
-  url                  = module.lake.dfs_endpoint
-  use_managed_identity = true
-}
 
 ### Le Key Vault (coffre à secrets, droits en mode RBAC)
 resource "azurerm_key_vault" "kv" {
@@ -98,19 +76,6 @@ resource "azurerm_role_assignment" "kv_me" {
   principal_id         = var.me_object_id # le propriétaire, quel que soit celui qui lance Terraform (PC ou CI)
 }
 
-### ADF lit les secrets (lecture seule)
-resource "azurerm_role_assignment" "kv_adf" {
-  scope                = azurerm_key_vault.kv.id
-  role_definition_name = "Key Vault Secrets User"
-  principal_id         = azurerm_data_factory.adf.identity[0].principal_id
-}
-
-### La connexion d'ADF vers le coffre (service lié)
-resource "azurerm_data_factory_linked_service_key_vault" "adf_linked_service_kv" {
-  name            = "ls_keyvault"
-  data_factory_id = azurerm_data_factory.adf.id
-  key_vault_id    = azurerm_key_vault.kv.id
-}
 
 output "storage_account_name" { value = module.lake.name }
 output "dfs_endpoint" { value = module.lake.dfs_endpoint }
