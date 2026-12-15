@@ -57,7 +57,7 @@ iRail API ──Container Apps job──▶ Data Lake Storage Gen2 (bronze)
 - **No secrets**: the job runs under a user-assigned managed identity with two roles only, `AcrPull` on the registry and `Storage Blob Data Contributor` on the lake. The registry's admin user is disabled.
 - **Monitoring**: an Azure Monitor log alert checks the job logs every 15 minutes and sends an email when no snapshot was taken (the collection went silent).
 - **Infrastructure as code**: everything is in Terraform ([`infra/`](infra/)), with a remote state in Azure Storage. GitHub Actions checks the format and validity on every push and computes the `terraform plan` on every pull request, logged in to Azure through OIDC (no stored credentials). The apply is run by hand.
-- **Around it**: a first version of the collection in Data Factory ([`adf/`](adf/): a loop over the stations, one HTTP copy each into the lake), the medallion layers in Delta Lake built in Databricks ([`databricks/`](databricks/)), and the dbt models and Power BI report in [sncb-dbt](https://github.com/sanneau/sncb-dbt).
+- **Around it**: a first version of the collection in Data Factory ([`adf/`](adf/): a loop over the stations, one HTTP copy each into the lake; replaced by the Container Apps job, removed from the infrastructure in December 2026, the pipelines are kept as history), the medallion layers in Delta Lake built in Databricks ([`databricks/`](databricks/)), and the dbt models and Power BI report in [sncb-dbt](https://github.com/sanneau/sncb-dbt).
 
 ## Quick start
 
@@ -165,8 +165,9 @@ scripts/
 └── load_data_vault.sh   loads the Data Vault for every silver day
 docker-compose.yml       PostgreSQL 18 and pgAdmin, data kept in named volumes
 Dockerfile               multi-stage image, one target per job (ingest, transform), non-root user
-infra/                   Terraform: registry, Container Apps job, managed identity, lake, Data Factory, Key Vault, alert
-adf/                     Data Factory pipelines (Git mode)
+infra/                   Terraform: registry, Container Apps jobs, managed identities, lake, Key Vault, alert, budget
+infra/databricks/        Terraform (separate state): Databricks workspace (no NAT gateway), Unity Catalog access connector
+adf/                     Data Factory pipelines (Git mode), first version of the collection, kept as history
 databricks/              Databricks notebooks: medallion in Delta Lake, Auto Loader, partitioning
 tests/                   pytest suite
 docs/                    API notes, silver contract, star schema, Data Vault, analysis queries
@@ -213,7 +214,7 @@ docs/                    API notes, silver contract, star schema, Data Vault, an
 - [x] Data Vault next to the star, with a dimension view rebuilt from it
 - [x] dbt models (staging → Data Vault → marts) with tests, in [sncb-dbt](https://github.com/sanneau/sncb-dbt)
 - [x] Databricks / Delta Lake medallion layers
-- [x] Azure: Data Lake Storage, Data Factory, infrastructure as code with Terraform
+- [x] Azure: Data Lake Storage, Data Factory (first collection, since retired), infrastructure as code with Terraform
 - [x] Power BI report
 - [x] Docker image and scheduled collection in Azure Container Apps (managed identity, silence alert)
 - [x] Terraform plan on every pull request, logged in through OIDC
