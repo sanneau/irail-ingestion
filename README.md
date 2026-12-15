@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/sanneau/irail-ingestion/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sanneau/irail-ingestion/actions/workflows/ci.yml)
 
-Collects live departure boards of Belgian railway stations from the [iRail API](https://docs.irail.be/), keeps every raw response, turns them into a clean table of departures, and loads them into a PostgreSQL warehouse (a Kimball star schema and a Data Vault) to measure SNCB punctuality. The collection runs in Azure every 5 minutes (a Container Apps job writing to Data Lake Storage), with the infrastructure in Terraform.
+Collects live departure boards of Belgian railway stations from the [iRail API](https://docs.irail.be/) every 5 minutes in Azure, keeps every raw response in a data lake, and turns them every night into a tested Kimball star in Databricks to measure SNCB punctuality. This repository holds the collector, the infrastructure (Terraform) and the Databricks job (an Asset Bundle); the dbt models live in [sncb-dbt](https://github.com/sanneau/sncb-dbt).
+
+> The README is being rewritten around the Azure / Databricks pipeline. Below **How it works**, most sections still describe the first version, which ran locally (Parquet files and a PostgreSQL warehouse).
 
 ## Why
 
@@ -15,6 +17,27 @@ iRail only shows what is happening now: a liveboard lists the next trains of a s
 It is also the first part of a larger training project (SNCB punctuality, from API to Power BI), so the code is written the way I would write it in a team: tests, typed data contract, reproducible environment.
 
 ## How it works
+
+```
+iRail API ──Container Apps jobs──▶ ADLS Gen2 · bronze ──Databricks job, 04:30──▶ Unity Catalog tables
+            every 5 min, 5 stations     raw JSON, append-only       ① Auto Loader      sncb.bronze.*
+            + all stations once a day                               ② dbt build        sncb.silver.* → sncb.gold.*
+```
+
+- **Collection** (this repo): the Python collector, packaged in a Docker image in Azure Container Registry, runs in two scheduled Container Apps jobs: the liveboards of 5 stations every 5 minutes, and the full station list once a day. They run under managed identities, with no stored secret. The raw JSON lands in the lake's `bronze` container and is never modified.
+- **Bronze to gold** (Databricks): a nightly job, defined as code in a Databricks Asset Bundle ([`databricks/databricks.yml`](databricks/databricks.yml)).
+  - Auto Loader loads only the new files into `sncb.bronze.*`.
+  - `dbt build` then runs the [sncb-dbt](https://github.com/sanneau/sncb-dbt) project: staging, a Data Vault, and a Kimball star with an SCD 2 station dimension and an incremental fact table. The 46 dbt tests run during the build: an error stops the models downstream.
+  - The tables are managed by Unity Catalog and stored in the project's own lake.
+- **Infrastructure** in Terraform, as two stacks with separate states:
+  - [`infra/`](infra/): registry, jobs, identities, lake, Key Vault, alert, budget;
+  - [`infra/databricks/`](infra/databricks/): the workspace (serverless compute only, no NAT gateway) and the Unity Catalog access connector.
+  - The `terraform plan` of `infra/` runs on every pull request that changes it, logged in to Azure through OIDC (the `infra/databricks/` plan is the next step).
+- **Operations**: an email when the collection goes silent (log alert every 15 minutes) or when the nightly job fails, and a monthly budget with alerts.
+
+## The first version, run locally
+
+Before Azure, the whole pipeline ran on a laptop. It is kept because this is where the star schema and the Data Vault were first written by hand in SQL, and it still runs with Docker Compose.
 
 ```
 iRail API ──irail-ingestion──▶ bronze (raw JSON) ──irail-transform──▶ silver (Parquet) ──irail-load-*──▶ PostgreSQL
