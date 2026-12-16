@@ -66,8 +66,9 @@ resource "databricks_sql_endpoint" "wh" {
 }
 
 resource "databricks_service_principal" "ci" {
-  application_id = var.ci_client_id
-  display_name   = "gh-terraform-sncb"
+  application_id        = var.ci_client_id
+  display_name          = "gh-terraform-sncb"
+  databricks_sql_access = true
 }
 
 resource "databricks_permissions" "wh_ci" {
