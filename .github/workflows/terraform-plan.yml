@@ -1,47 +1,39 @@
-# Sur chaque PR qui touche l'infra, la CI calcule le `terraform plan` : le relecteur voit AVANT le merge
-# ce que la PR changerait dans Azure (et surtout si elle détruit quelque chose).
-# Connexion à Azure SANS secret : identité fédérée (OIDC) → application Entra ID gh-terraform-sncb,
-# qui n'a que des droits de LECTURE (moindre privilège). On ne lance JAMAIS `apply` depuis ce workflow.
-
 name: Terraform plan
 
 on:
   pull_request:
     paths:
-      - "infra/**"                                 # une PR qui modifie l'infra
-      - .github/workflows/terraform-plan.yml       # ... ou ce fichier lui-même (sinon la PR qui le crée ne le lancerait pas)
+      - "infra/**"
+      - .github/workflows/terraform-plan.yml
 
-# Droits du jeton GitHub de ce workflow (par défaut, il ne peut pas demander de jeton OIDC)
 permissions:
-  id-token: write      # demander à GitHub le jeton signé « je suis ce dépôt, sur une PR » (étape ① de l'OIDC)
-  contents: read       # lire le dépôt (pour checkout)
+  id-token: write
+  contents: read
 
 jobs:
   plan:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        files_tested: ["infra", "infra/databricks"]
     defaults:
       run:
-        working-directory: infra       # toutes les commandes `run:` dans infra/ (infra/databricks est détruit : pas de plan)
+        working-directory: ${{ matrix.files_tested}}
     env:
-      # Variables lues par Terraform (le provider azurerm ET le backend) pour se connecter à Azure
-      ARM_USE_OIDC: true                           # connexion avec le jeton OIDC, pas avec un mot de passe
-      ARM_RESOURCE_PROVIDER_REGISTRATIONS: none    # ne pas enregistrer de services sur l'abonnement (un Lecteur n'en a pas le droit)
-      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}             # QUI se connecte : l'application gh-terraform-sncb
-      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}             # DANS QUELLE organisation : l'annuaire Entra ID
-      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }} # SUR QUEL abonnement
-      TF_VAR_me_email: ${{ secrets.ALERT_EMAIL}} ## RECUPERE UNE VARIABLE DE GITHUB SECRET
+      ARM_USE_OIDC: true
+      ARM_RESOURCE_PROVIDER_REGISTRATIONS: none
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_me_email: ${{ secrets.ALERT_EMAIL}}
     steps:
-      - uses: actions/checkout@v7            # copie le dépôt sur la VM (elle démarre vide)
-      - uses: hashicorp/setup-terraform@v4   # installe Terraform
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
 
-      # AVEC le backend cette fois : le plan doit LIRE le state (dans stacctfsa26) pour comparer code / state / Azure.
-      # -input=false : ne jamais poser de question (il n'y a personne pour répondre dans une CI) → erreur au lieu de bloquer.
       - run: terraform init -input=false
 
-      # Le plan : compare le code, le state et la réalité dans Azure, et liste ce qui changerait. Ne modifie RIEN.
-      # -var-file=dev.tfvars : les valeurs de dev (env = "dev").
       - run: terraform plan -var-file=dev.tfvars -input=false
 
-concurrency :
+concurrency:
   group: terraform-plan
   cancel-in-progress: false
