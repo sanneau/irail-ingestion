@@ -65,6 +65,19 @@ resource "databricks_sql_endpoint" "wh" {
   spot_instance_policy      = "COST_OPTIMIZED"
 }
 
+resource "databricks_service_principal" "ci" {
+  application_id        = var.ci_client_id
+  databricks_sql_access = true
+}
+
+resource "databricks_permissions" "wh_ci" {
+  sql_endpoint_id = databricks_sql_endpoint.wh.id
+  access_control {
+    service_principal_name = databricks_service_principal.ci.application_id
+    permission_level       = "CAN_VIEW"
+  }
+}
+
 resource "azurerm_databricks_access_connector" "unity" {
   name                = "unity-sncb-tf-${var.env}-as26"
   resource_group_name = data.azurerm_resource_group.rg.name
