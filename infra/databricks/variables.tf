@@ -6,3 +6,8 @@ variable "env" {
     error_message = "environment should be dev, prod or sdbx"
   }
 }
+
+variable "ci_client_id" {
+  type        = string
+  description = "Client ID of gh-terraform-sncb, the CI identity that runs terraform plan"
+}
