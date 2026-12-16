@@ -4,6 +4,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~>4.0"
     }
+    databricks = {
+      source  = "databricks/databricks"
+      version = "~>1.0"
+    }
   }
   backend "azurerm" {
     resource_group_name  = "rg-sncb-tfstate"
@@ -16,6 +20,11 @@ terraform {
 
 provider "azurerm" {
   features {}
+}
+
+provider "databricks" {
+  host                        = "https://${azurerm_databricks_workspace.dbw.workspace_url}"
+  azure_workspace_resource_id = azurerm_databricks_workspace.dbw.id
 }
 
 locals {
@@ -41,6 +50,19 @@ resource "azurerm_databricks_workspace" "dbw" {
   custom_parameters {
     no_public_ip = false
   }
+}
+
+
+resource "databricks_sql_endpoint" "wh" {
+  name                      = "wh-sncb-${var.env}"
+  cluster_size              = "2X-Small"
+  warehouse_type            = "PRO"
+  min_num_clusters          = 1
+  max_num_clusters          = 1
+  auto_stop_mins            = 1
+  enable_serverless_compute = true
+  enable_photon             = true
+  spot_instance_policy      = "COST_OPTIMIZED"
 }
 
 resource "azurerm_databricks_access_connector" "unity" {
