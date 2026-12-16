@@ -33,7 +33,7 @@ jobs:
 
       - run: terraform init -input=false
 
-      - run: terraform plan -var-file=dev.tfvars -input=false
+      - run: terraform plan -var-file=dev.tfvars -input=false ${{ matrix.files_tested == 'infra/databricks' && '-refresh=false' || '' }}
 
 concurrency:
   group: terraform-plan
