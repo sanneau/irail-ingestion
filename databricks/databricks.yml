@@ -20,7 +20,7 @@ resources:
     sncb_bronze_to_gold:
       name: sncb-bronze-to-gold-${bundle.target}
       schedule:
-        quartz_cron_expression: "0 30 4 * * ?"
+        quartz_cron_expression: "0 30 4 ? * MON"
         timezone_id: Europe/Brussels
         pause_status: UNPAUSED
       email_notifications:
