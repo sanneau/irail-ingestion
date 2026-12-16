@@ -16,6 +16,7 @@ jobs:
     strategy:
       matrix:
         files_tested: ["infra", "infra/databricks"]
+      fail-fast: false
     defaults:
       run:
         working-directory: ${{ matrix.files_tested}}
