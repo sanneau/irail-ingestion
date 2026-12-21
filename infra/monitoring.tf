@@ -14,7 +14,7 @@ data "azurerm_subscription" "current" {}
 resource "azurerm_consumption_budget_subscription" "mensuel" {
   name            = "budget-sncb-${var.env}"
   subscription_id = data.azurerm_subscription.current.id
-  amount          = 40
+  amount          = 15
   time_grain      = "Monthly"
 
   time_period {
