@@ -18,6 +18,10 @@ USER app
 ENV PATH="/app/.venv/bin:$PATH"
 CMD ["irail-ingestion"]
 
+# ── weather : la météo (même code que la collecte, image et commande à part) ──
+FROM ingest AS weather
+CMD ["irail-weather"]
+
 # ── transform : la transformation (+ le groupe transform) ──
 FROM base AS transform
 RUN uv sync --locked --no-dev --no-default-groups --group transform --no-install-project
