@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 import responses
 from tenacity import wait_none
@@ -6,6 +8,7 @@ from irail_ingestion.client import (
     MAX_ATTEMPTS,
     fetch_liveboard,
     fetch_stations,
+    validate_liveboard,
 )
 from irail_ingestion.exceptions import (
     InvalidRequestError,
@@ -23,6 +26,44 @@ ENDPOINTS = [
     pytest.param(fetch_liveboard, URLLIVE, (STATION,), id="liveboard"),
     pytest.param(fetch_stations, URLSTATION, (), id="stations"),
 ]
+
+
+@pytest.mark.parametrize("to_delete", ["departures", "stationinfo"])
+def test_validate_liveboard_invalid_payload_departures_stationinfo(payload, to_delete):
+    result_payload = copy.deepcopy(payload)
+    del result_payload[to_delete]
+    with pytest.raises(
+        InvalidResponseError, match="Payload vide sur stationinfo ou departures"
+    ):
+        validate_liveboard(result_payload, STATION)
+
+
+def test_validate_liveboard_invalid_payload_wrong_station_info(payload):
+    result_payload = copy.deepcopy(payload)
+    result_payload["stationinfo"]["id"] = FAKE_STATION
+    with pytest.raises(
+        InvalidResponseError,
+        match="Station get is not the same than asked : Station Asked",
+    ):
+        validate_liveboard(result_payload, STATION)
+
+
+def test_validate_liveboard_invalid_payload_wrong_len(payload):
+    result_payload = copy.deepcopy(payload)
+    result_payload["departures"]["number"] = 2
+    with pytest.raises(
+        InvalidResponseError,
+        match="Not the same number of departure",
+    ):
+        validate_liveboard(result_payload, STATION)
+
+
+def test_validate_liveboard_no_departures(payload, caplog):
+    result_payload = copy.deepcopy(payload)
+    result_payload["departures"]["number"] = 0
+    result_payload["departures"]["departure"] = []
+    validate_liveboard(result_payload, STATION)
+    assert "Aucun départ" in caplog.text
 
 
 @responses.activate
