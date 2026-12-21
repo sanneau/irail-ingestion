@@ -63,7 +63,7 @@ def validate_liveboard(payload: dict, station_id: str) -> None:
         logger.warning("Aucun départ pour %s", station_id)
 
 
-def _get_json(
+def get_json(
     session: requests.Session,
     settings: Settings,
     path: str,
@@ -81,7 +81,7 @@ def _get_json(
         )
     except (requests.Timeout, requests.ConnectionError) as e:
         raise TransientAPIError(
-            f"No answer from iRail {target}", station_id=station_id
+            f"No answer from {settings.base_url} on {target}", station_id=station_id
         ) from e
 
     if response.status_code == 429 or response.status_code >= 500:
@@ -118,7 +118,7 @@ def fetch_liveboard(
 ) -> dict:
     """Récupère le liveboard d'une gare, le valide et le renvoie."""
     params = {"id": station_id, "format": "json", "lang": "en"}
-    payload, elapsed_s = _get_json(session, settings, "liveboard", params, station_id)
+    payload, elapsed_s = get_json(session, settings, "liveboard", params, station_id)
 
     validate_liveboard(payload, station_id)
     logger.info(
@@ -140,7 +140,7 @@ def fetch_liveboard(
 def fetch_stations(session: requests.Session, settings: Settings) -> dict:
     """Récupère la liste des gares, la valide et la renvoie."""
     params = {"format": "json", "lang": "en"}
-    payload, elapsed_s = _get_json(session, settings, "stations", params)
+    payload, elapsed_s = get_json(session, settings, "stations", params)
 
     if not payload.get("station"):
         raise InvalidResponseError(
