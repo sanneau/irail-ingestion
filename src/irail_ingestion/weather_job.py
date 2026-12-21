@@ -1,6 +1,6 @@
+"""Collecte la météo horaire de chaque gare (Open-Meteo) dans le bronze (ADLS)."""
+
 import argparse
-import logging
-import time
 from datetime import UTC, date, datetime, timedelta
 
 import requests
@@ -8,90 +8,46 @@ import requests
 from irail_ingestion.bronze_storage import build_storage_path, write_payload_to_adls
 from irail_ingestion.client import build_session, fetch_stations
 from irail_ingestion.config import load_settings
-from irail_ingestion.exceptions import IRailAPIError
 from irail_ingestion.logging_config import setup_logging
-from irail_ingestion.weather_client import fetch_weather, locate_stations
 
-DAYS_TO_COLLECT = 7
-
-logger = logging.getLogger(__name__)
+OPEN_METEO_URL = "https://archive-api.open-meteo.com/v1/archive"
 
 
-def last_full_days(today: date, days: int = DAYS_TO_COLLECT) -> tuple[date, date]:
-    """Renvoie le premier et le dernier des `days` derniers jours complets.
+def fetch_weather(station: dict, start: date, end: date) -> dict:
+    """Renvoie la météo d'une gare, heure par heure, de start à end inclus (UTC)."""
+    params = {
+        "latitude": station["locationY"],
+        "longitude": station["locationX"],
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+        "hourly": "temperature_2m,precipitation,snowfall,wind_gusts_10m",
+        "timezone": "UTC",
+    }
+    response = requests.get(OPEN_METEO_URL, params=params, timeout=30)
+    response.raise_for_status()
+    return response.json()
 
-    Le dernier est toujours hier : pour aujourd'hui, Open-Meteo complète les heures
-    à venir avec des prévisions.
-    """
-    return today - timedelta(days=days), today - timedelta(days=1)
 
-
-def main(argv: list[str] | None = None) -> int:
-    """Collect the hourly weather of each station into the bronze container (ADLS)."""
-    parser = argparse.ArgumentParser(
-        description="Collecte la météo horaire de chaque gare dans le bronze (ADLS)."
-    )
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--start-date",
         type=date.fromisoformat,
-        help="premier jour à récupérer, AAAA-MM-JJ (par défaut : il y a 7 jours)",
+        help="premier jour, AAAA-MM-JJ (par défaut : il y a 7 jours)",
     )
     args = parser.parse_args(argv)
-    start, end = last_full_days(datetime.now(tz=UTC).date())
-    if args.start_date:
-        start = args.start_date
-    if start > end:
-        parser.error(f"--start-date doit être au plus tard hier ({end})")
-
-    started_at = time.monotonic()
-    count_error = count_succeed = 0
     setup_logging()
-    user_settings = load_settings()
-    if not user_settings.irail_adls_account:
-        logger.error("IRAIL_ADLS_ACCOUNT is not set")
-        return 1
+    settings = load_settings()
 
-    try:
-        stations = fetch_stations(build_session(user_settings), user_settings)
-        locations = locate_stations(stations, user_settings.station_ids)
-    except IRailAPIError:
-        logger.exception("Stations retrieval failed")
-        return 1
+    now = datetime.now(tz=UTC)
+    start = args.start_date or now.date() - timedelta(days=7)
+    # Jusqu'à hier : pour aujourd'hui, l'API complète avec des prévisions
+    end = now.date() - timedelta(days=1)
 
-    # Session à part : le User-Agent d'iRail (avec un contact) n'est pas pour Open-Meteo
-    weather_session = requests.Session()
-    for location in locations:
-        try:
-            fetched_at = datetime.now(tz=UTC)
-            payload = fetch_weather(
-                weather_session, user_settings, location, start, end
-            )
-        except IRailAPIError:
-            count_error += 1
-            logger.exception("weather of station %s did not work", location.station_id)
-            continue
-
-        # Open-Meteo ne connaît que le point GPS : on ajoute la gare et l'heure
-        record = {
-            "station_id": location.station_id,
-            "fetched_at": fetched_at.isoformat(),
-            **payload,
-        }
-        write_payload_to_adls(
-            build_storage_path(
-                "", "weather", location.station_id, fetched_at
-            ).as_posix(),
-            record,
-            user_settings.irail_adls_account,
-        )
-        count_succeed += 1
-
-    logger.info(
-        "BILAN météo du %s au %s : %d gares réussies, %d en échec, durée %.1f s",
-        start,
-        end,
-        count_succeed,
-        count_error,
-        time.monotonic() - started_at,
-    )
-    return 1 if count_error else 0
+    payload = fetch_stations(build_session(settings), settings)
+    stations = {station["id"]: station for station in payload["station"]}
+    for station_id in settings.station_ids:
+        weather = fetch_weather(stations[station_id], start, end)
+        record = {"station_id": station_id, "fetched_at": now.isoformat(), **weather}
+        path = build_storage_path("", "weather", station_id, now).as_posix()
+        write_payload_to_adls(path, record, settings.irail_adls_account)

@@ -1,24 +1,4 @@
-# The weather job: its own identity, image and schedule, separate from the iRail jobs.
-
-resource "azurerm_user_assigned_identity" "weather" {
-  location            = azurerm_resource_group.rg.location
-  name                = "id-weather-ingest-${var.env}"
-  resource_group_name = azurerm_resource_group.rg.name
-  tags                = local.tags
-}
-
-resource "azurerm_role_assignment" "weather_acr" {
-  scope                = azurerm_container_registry.acr.id
-  role_definition_name = "AcrPull"
-  principal_id         = azurerm_user_assigned_identity.weather.principal_id
-}
-
-resource "azurerm_role_assignment" "weather_lake" {
-  scope                = "${module.lake.id}/blobServices/default/containers/bronze"
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_user_assigned_identity.weather.principal_id
-}
-
+# Same identity as the stations job: the weather needs exactly the same rights.
 resource "azurerm_container_app_job" "weather" {
   name                         = "caj-weather-ingest-${var.env}"
   location                     = azurerm_resource_group.rg.location
@@ -28,16 +8,16 @@ resource "azurerm_container_app_job" "weather" {
   tags                         = local.tags
 
   replica_timeout_in_seconds = 300
-  replica_retry_limit        = 0
+  replica_retry_limit        = 2 # the job stops at the first error, Azure restarts it
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.weather.id]
+    identity_ids = [azurerm_user_assigned_identity.stations.id]
   }
 
   registry {
     server   = azurerm_container_registry.acr.login_server
-    identity = azurerm_user_assigned_identity.weather.id
+    identity = azurerm_user_assigned_identity.stations.id
   }
 
   # Monday 01:00 UTC (02:00 or 03:00 in Brussels): before the Databricks job of 04:30
@@ -69,9 +49,9 @@ resource "azurerm_container_app_job" "weather" {
       }
       env {
         name  = "AZURE_CLIENT_ID"
-        value = azurerm_user_assigned_identity.weather.client_id
+        value = azurerm_user_assigned_identity.stations.client_id
       }
     }
   }
-  depends_on = [azurerm_role_assignment.weather_acr, azurerm_role_assignment.weather_lake]
+  depends_on = [azurerm_role_assignment.stations_acr, azurerm_role_assignment.stations_lake]
 }
