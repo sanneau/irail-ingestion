@@ -1,7 +1,7 @@
 # Databricks notebook source
 from pyspark.sql import functions as F
 
-for dataset in ["liveboard", "stations"]:
+for dataset in ["liveboard", "stations", "weather"]:
     source = f"abfss://bronze@stsncbtfasdev26.dfs.core.windows.net/{dataset}/"
     checkpoint = f"/Volumes/sncb/bronze/checkpoints/{dataset}/"
 
